@@ -1,3 +1,4 @@
+import 'fee_due_dates.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -751,7 +752,7 @@ class _FeesTabState extends ConsumerState<_FeesTab> {
 
   Future<void> _edit(Map<String, dynamic> grade, [Map<String, dynamic>? line]) async {
     final saved = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _FeeLineEditor(grade: grade, line: line));
-    if (saved == true) { ref.invalidate(_feePlanProvider(grade['id'])); ref.invalidate(_feeHeadsProvider); }
+    if (saved == true) { ref.invalidate(_feePlanProvider(grade['id'])); ref.invalidate(_feeHeadsProvider); ref.invalidate(feeDueDatesProvider); }
   }
 
   Future<void> _apply(Map<String, dynamic> grade) async {
@@ -771,6 +772,7 @@ class _FeesTabState extends ConsumerState<_FeesTab> {
     final grades = ref.watch(gradesProvider).value ?? const <Map<String, dynamic>>[];
     final grade = grades.where((g) => g['id'] == gradeId).firstOrNull;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const FeeDueDatesPanel(),   // one due date per fee, for the whole school
       Panel(title: 'Fee plan for each grade · this year', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 6, runSpacing: 6, children: [for (final g in grades) ChoiceChip(label: Text(g['code'] ?? ''), selected: g['id'] == gradeId, onSelected: (_) => setState(() => gradeId = g['id']))]),
         const SizedBox(height: 12),
