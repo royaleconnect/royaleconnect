@@ -109,10 +109,10 @@ const familyHelp = <HelpItem>[
   ], keywords: 'holiday leave event calendar ptm function', route: '/calendar', button: 'Open calendar'),
   // Report cards
   HelpItem('r-card', 'Report cards', 'Where is my child’s report card?', [
-    'Tap Reports at the bottom of the screen.',
-    'Tap the term to open the report card. Use Print or Share to save it.',
-    'Report cards appear only after the school publishes them.',
-  ], keywords: 'result marks grades report card progress', route: '/reports', button: 'Open report cards'),
+    'Open Reports. Each report card of the year shows Published or Not yet published.',
+    'Tap Open report card to read it on the phone. Tap a subject to see its parts.',
+    'Tap Open the PDF for the school’s official copy, to print or share.',
+  ], keywords: 'result marks grades report card progress published', route: '/reports', button: 'Open report cards'),
   // Sign-in
   HelpItem('s-forgot', 'Sign-in', 'I forgot my password', [
     'Please ask the class teacher or the school office.',
@@ -279,6 +279,16 @@ const staffHelp = <HelpItem>[
     'Choose your class and term. Fill attendance, height, weight, co-scholastic grades and remarks.',
     'Tap Preview PDF to check one, then Publish. Parents see it at once.',
   ], keywords: 'report card remarks publish term attendance co-scholastic', route: '/staff/reports', button: 'Open Report cards'),
+  HelpItem('t-publish-all', 'Marks', 'How do I publish report cards for many classes at once?', [
+    'Open Exams & marks → Report cards → Publish report cards (the Principal, Vice Principal and IT).',
+    'Pick the report card. Green classes are ready; red ones show which marks are still pending.',
+    'Tap Publish. Only the ready classes are published. Publish the others later, once their marks are in.',
+  ], keywords: 'publish report cards all classes ready pending marks', route: '/staff/reports/publish', button: 'Open Publish report cards'),
+  HelpItem('t-add-exam-plus', 'Marks', 'Can I add an exam from a student’s page?', [
+    'Open Students → the student → Marks.',
+    'Tap the + after the last exam. Type the name and tick the classes (this student’s class is already ticked).',
+    'It is the same as Exams & marks → Add exam.',
+  ], keywords: 'add exam plus student marks new test', route: '/staff/students', button: 'Open Students'),
   HelpItem('t-exams', 'Marks', 'How do I add exam dates and portions?', [
     'Open Exams & marks → New exam → choose the grade and subjects.',
     'Add dates and portions for each subject, then Publish.',
