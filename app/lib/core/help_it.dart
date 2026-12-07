@@ -6,6 +6,11 @@ import 'help_content.dart';
 const itHandbookTopic = HelpTopic('IT handbook', '🛠️');
 
 const itHandbookHelp = <HelpItem>[
+  HelpItem('it-fee-dates', 'IT handbook', 'How do I set or change the fee due dates?', [
+    'Open School setup → Classes & fees → Fees. The first box is Fee due dates · all classes.',
+    'Tap the date next to a fee, pick the new date, then Save dates.',
+    'The date changes for every class and for every student who has not paid that fee. Paid fees are not touched.',
+  ], keywords: 'fee due date installment change set start of year', route: '/staff/setup', button: 'Open School setup'),
   HelpItem('it-staff-add', 'IT handbook', 'How do I add a new staff member?', [
     'Open School setup → Staff → Add staff.',
     'Type the name, the school email (name@rcis.in), the phone and tick their roles (Teacher, Class teacher, Office…). Save.',
