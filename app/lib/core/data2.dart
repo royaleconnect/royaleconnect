@@ -145,6 +145,23 @@ final calendarProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
   return List<Map<String, dynamic>>.from(data);
 });
 
+/// The report cards this class gets this year, in order (Periodic Test 1, Half Yearly …) — to show “Not yet published”.
+final reportCardNamesProvider = FutureProvider.autoDispose<List<String>>((ref) async {
+  ref.cacheFor();
+  try {
+    final e = await ref.watch(enrolmentProvider.future);
+    final gid = e?['section']?['grade']?['id'], yid = e?['academic_year']?['id'];
+    if (gid == null || yid == null) return const [];
+    final data = await db.from('exam').select('name,term,kind,sort').eq('grade_id', gid).eq('academic_year_id', yid).order('sort', ascending: true);
+    final out = <String>[];
+    for (final x in data) {
+      final key = x['kind'] == 'term' && '${x['term']}'.toLowerCase().startsWith('term ') ? '${x['term']}' : '${x['name']}';
+      if (!out.contains(key)) out.add(key);
+    }
+    return out;
+  } catch (_) { return const []; }
+});
+
 final reportCardsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   ref.cacheFor();
   final s = ref.watch(sessionProvider).value?.active;
