@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/session.dart';
@@ -224,6 +225,9 @@ class _StaffReportsScreenState extends ConsumerState<StaffReportsScreen> {
     return StaffPage(
       title: 'Report cards', hub: Hub.staffExams,
       subtitle: 'Attendance, height & weight, co-scholastic grades, remarks and participation. Marks come from Marks entry. Families see nothing until you publish.',
+      actions: [
+        if (staffCanOpen(s, settings, '/staff/reports/publish')) FilledButton.icon(onPressed: () => context.go('/staff/reports/publish'), icon: const Icon(Icons.send_rounded, size: 18), label: const Text('Publish report cards')),
+      ],
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Panel(padding: const EdgeInsets.all(12), child: PickRow(children: [
           Expanded(child: PickField<String>(label: 'Section', value: sectionId, items: [for (final x in secs) DropdownMenuItem(value: x['id'] as String, child: Text(sectionLabel(x)))], onChanged: (v) => setState(() { sectionId = v; loadedFor = null; }))),
