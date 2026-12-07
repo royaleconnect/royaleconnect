@@ -18,6 +18,7 @@ class DiaryScreen extends ConsumerStatefulWidget {
 
 class _DiaryScreenState extends ConsumerState<DiaryScreen> {
   DateTime day = DateTime.now();
+  String? subject;   // null = every subject of the day
   String get iso => DateFormat('yyyy-MM-dd').format(day);
 
   static const kinds = {'homework': ('Homework', Brand.blue, Brand.blueTint), 'to_bring': ('To bring', Brand.green, Brand.greenTint), 'reminder': ('Reminder', Brand.amber, Brand.amberTint), 'notice': ('Notice', Brand.amber, Brand.amberTint), 'test': ('Test', Brand.crimsonDeep, Brand.crimsonTint), 'project': ('Project', Brand.violet, Brand.violetTint)};
@@ -38,7 +39,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
         if (tab == 0) SizedBox(height: 64, child: ListView.separated(scrollDirection: Axis.horizontal, reverse: true, itemCount: days.length, separatorBuilder: (_, __) => const SizedBox(width: 8),
           itemBuilder: (_, i) {
             final d = days[i]; final sel = DateFormat('yyyy-MM-dd').format(d) == iso;
-            return GestureDetector(onTap: () => setState(() => day = d), child: Container(width: 52, alignment: Alignment.center,
+            return GestureDetector(onTap: () => setState(() { day = d; subject = null; }), child: Container(width: 52, alignment: Alignment.center,
               decoration: BoxDecoration(color: sel ? Colors.white : Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Text(DateFormat('E').format(d).toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .6, color: sel ? Brand.muted : Colors.white.withValues(alpha: .8))),
@@ -53,8 +54,20 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
             ? (iso == DateFormat('yyyy-MM-dd').format(DateTime.now())
                 ? EmptyState(kind: EmptyKind.homework, title: 'No homework today', line: 'Enjoy your evening, ${(ref.watch(sessionProvider).value?.active?.fullName ?? '').split(' ').first}.')
                 : EmptyState(kind: EmptyKind.homework, title: 'Nothing posted', line: 'Nothing was posted on ${DateFormat('EEEE, d MMMM').format(day)}.'))
-            : ListView.separated(padding: const EdgeInsets.all(20), itemCount: list.length, separatorBuilder: (_, __) => const SizedBox(height: 10), itemBuilder: (_, i) {
-                final e = list[i]; final k = kinds[e.kind] ?? (e.kind, Brand.muted, Brand.surface2);
+            : Builder(builder: (_) {
+              // one chip for each subject of the day (shown only when there is more than one)
+              final subjects = <String>[for (final e in list) if (e.subject != null && e.subject!.isNotEmpty) e.subject!].toSet().toList();
+              final shown = subject == null || !subjects.contains(subject) ? list : [for (final e in list) if (e.subject == subject) e];
+              return ListView.separated(padding: const EdgeInsets.all(20), itemCount: shown.length + 1, separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 0 : 10), itemBuilder: (_, n) {
+                if (n == 0) {
+                  return subjects.length < 2 ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 12), child: SizedBox(height: 36, child: ListView(scrollDirection: Axis.horizontal, children: [
+                    for (final x in <String?>[null, ...subjects]) Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(
+                      label: Text(x ?? 'All'), selected: subject == x || (x == null && !subjects.contains(subject)), showCheckmark: false, selectedColor: Brand.ink,
+                      labelStyle: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: (subject == x || (x == null && !subjects.contains(subject))) ? Colors.white : null),
+                      onSelected: (_) => setState(() => subject = x))),
+                  ])));
+                }
+                final e = shown[n - 1]; final k = kinds[e.kind] ?? (e.kind, Brand.muted, Brand.surface2);
                 return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [Pill(k.$1, fg: k.$2, bg: k.$3), const SizedBox(width: 8), if (e.subject != null) Text(e.subject!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)), const Spacer(),
                     if (e.dueOn != null) Pill('For ${DateFormat('EEE d MMM').format(DateTime.parse(e.dueOn!))}', fg: Brand.amber, bg: Brand.amberTint)]),
@@ -64,7 +77,8 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
                   const SizedBox(height: 8),
                   Text(e.by, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
                 ]));
-              }))),
+              });
+            }))),
     ]));
   }
 }
