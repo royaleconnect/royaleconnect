@@ -327,6 +327,65 @@ Future<_CardData> _loadCard(String reportCardId) async {
       _Grades(List<Map<String, dynamic>>.from(r[2] as List)), Map<String, dynamic>.from(r[3] as Map));
 }
 
+/// One subject of a report card, as the phone shows it.
+class CardLine {
+  final String subject, grade; final num? got; final num max; final bool absent;
+  /// the parts of the internal assessment and the written paper: (name, marks, out of)
+  final List<(String, String, String)> parts;
+  const CardLine(this.subject, this.got, this.max, this.grade, this.absent, this.parts);
+}
+
+/// A report card for reading on a phone: one line for each subject and the total. The PDF stays the official copy.
+class CardSummary {
+  final String id, term, year, remarks; final bool isTest;
+  final List<CardLine> main, other;       // other = third language and skill subjects (not in the total)
+  final num got, max; final String? grade;
+  final num? workingDays, daysPresent;
+  final List<(String, String)> co;        // co-scholastic: (area, grade)
+  const CardSummary({required this.id, required this.term, required this.year, required this.remarks, required this.isTest, required this.main, required this.other,
+    required this.got, required this.max, required this.grade, required this.workingDays, required this.daysPresent, required this.co});
+}
+
+/// Reads one report card and works out its lines with the same rules as the printed card.
+Future<CardSummary> loadCardSummary(String reportCardId) async {
+  final c = await _loadCard(reportCardId);
+  final rc = c.rc, data = c.data, grades = c.grades;
+  final exams = List<Map<String, dynamic>>.from(data['exams'] ?? const []);
+  final exam = exams.where((e) => e['id'] == data['main_exam']).firstOrNull ?? exams.firstOrNull;
+  final gno = (data['grade_no'] ?? 0) as int;
+  final l2 = data['l2'] as String?, l3 = data['l3'] as String?;
+  final isTest = exam?['kind'] == 'test';
+  final marks = {for (final m in List<Map<String, dynamic>>.from(data['marks'] ?? const [])) if (m['exam_id'] == exam?['id']) m['subject_id'] as String: m};
+  final papers = [for (final p in List<Map<String, dynamic>>.from(data['papers'] ?? const [])) if (p['exam_id'] == exam?['id'] && takesSubject(l2, l3, '${p['subject']}', grp: data['grp'] as String?, el: data['el'] as String?)) p];
+  num mi(Map p) => (p['mi'] as num?) ?? (isTest ? 0 : (exam?['max_marks'] as num? ?? 100) >= 100 ? 20 : 0);
+  num me(Map p) => (p['me'] as num?) ?? ((exam?['max_marks'] as num? ?? 100) - mi(p));
+  final main = <CardLine>[], other = <CardLine>[];
+  num got = 0, max = 0; var counted = 0;
+  for (final p in papers) {
+    final where = cardPart(gno, '${p['part'] ?? 'main'}', '${p['subject']}', l3);
+    final m = marks[p['subject_id']];
+    final ab = m?['absent'] == true;
+    final i = m?['internal'] as num?, e = ab ? null : m?['external'] as num?;
+    final has = i != null || e != null || ab;
+    final t = (i ?? 0) + (e ?? 0), mx = mi(p) + me(p);
+    final pv = m?['parts'] is Map ? Map<String, dynamic>.from(m!['parts'] as Map) : const <String, dynamic>{};
+    final (li, le) = markLabels(gno, '${p['part'] ?? 'main'}');
+    final parts = <(String, String, String)>[
+      for (final x in partsOf(p)) (x.$1, pv[x.$1] == null ? '—' : fmtMark(pv[x.$1] as num), fmtMark(x.$2)),
+      if (partsOf(p).isEmpty && mi(p) > 0) (li, i == null ? '—' : fmtMark(i), fmtMark(mi(p))),
+      if (mi(p) > 0) (le, ab ? 'AB' : e == null ? '—' : fmtMark(e), fmtMark(me(p))),
+    ];
+    final line = CardLine('${p['subject']}', has ? t : null, mx, ab ? 'Absent' : has && mx > 0 ? grades.of(t * 100 / mx) : 'Not assessed', ab, parts);
+    if (where == 'main') { main.add(line); if (has) { got += t; max += mx; counted++; } } else { other.add(line); }
+  }
+  final co = rc['co_scholastic'] is Map ? Map<String, dynamic>.from(rc['co_scholastic']) : <String, dynamic>{};
+  co.remove('Work Education');
+  return CardSummary(id: reportCardId, term: '${rc['term']}', year: '${rc['academic_year']?['label'] ?? ''}', remarks: '${rc['remarks'] ?? ''}'.trim(), isTest: isTest,
+    main: main, other: other, got: got, max: max, grade: !isTest && counted > 0 && max > 0 ? grades.of(got * 100 / max) : null,
+    workingDays: rc['working_days'] as num?, daysPresent: rc['days_present'] as num?,
+    co: isTest ? const [] : [for (final e in co.entries) if ('${e.value}'.trim().isNotEmpty) (e.key, '${e.value}')]);
+}
+
 /// The CBSE logo the school uploaded in School rules (null when there is none).
 Future<pw.MemoryImage?> _cbseLogo() async {
   try {
@@ -463,14 +522,14 @@ void _addCard(pw.Document doc, _Kit k, _CardData c, {bool? header, pw.MemoryImag
   final gcode = '${en?['section']?['grade']?['code'] ?? ''}', sname = '${en?['section']?['name'] ?? ''}';
   final cls = gno >= 11 ? '$gcode${stream.isEmpty ? '' : '-$stream'} / $sname${coaching.isEmpty ? '' : ' $coaching'}' : _cls(en);
   final mainHasParts = !isTest && groups['main']!.any((p) => partsOf(p).isNotEmpty);
-  doc.addPage(pw.MultiPage(
+  // One page, always: the marks part shrinks a little when a class has many subjects, and the signatures,
+  // grading notes and the check code stay at the bottom of the same page.
+  doc.addPage(pw.Page(
     pageFormat: PdfPageFormat.a4,
     margin: const pw.EdgeInsets.fromLTRB(36, 30, 36, 26),
-    footer: (_) => _verifyFoot(k, verifyUrl('c', rc['id']), [
-      'Scan to check this report card on the school’s system.',
-      'Issued through Royale Connect${rc['published_at'] == null ? '' : ' on ${_dmy(rc['published_at'])}'}.',
-    ]),
-    build: (_) => [
+    build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+     pw.Expanded(child: pw.FittedBox(fit: pw.BoxFit.scaleDown, alignment: pw.Alignment.topCenter, child: pw.SizedBox(width: PdfPageFormat.a4.width - 72,
+      child: pw.Column(mainAxisSize: pw.MainAxisSize.min, crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
       if (withHeader) _header(k, badge: showCbse) else pw.SizedBox(height: 78),   // pre-printed paper: the top stays empty
       _title(k, title, isTest ? year : '${(exam?['name'] ?? term).toString().toUpperCase()} · $year'),
       _infoBox(k, [
@@ -519,7 +578,8 @@ void _addCard(pw.Document doc, _Kit k, _CardData c, {bool? header, pw.MemoryImag
       ],
       if ((rc['remarks'] ?? '').toString().trim().isNotEmpty) ...[_section(k, 'Remarks'), _note(k, '${rc['remarks']}'.trim())],
       if (part.isNotEmpty) ...[_section(k, 'Specific participation'), _note(k, part)],
-      pw.SizedBox(height: 30),
+      ])))),
+      pw.SizedBox(height: 26),
       pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
         for (final s in ['Class Teacher', 'Principal', 'Parent']) pw.Container(
           width: 130, padding: const pw.EdgeInsets.only(top: 4),
@@ -531,7 +591,12 @@ void _addCard(pw.Document doc, _Kit k, _CardData c, {bool? header, pw.MemoryImag
       pw.Text('Scholastic grading: ${grades.legend()}', style: const pw.TextStyle(fontSize: 7.5, color: _muted)),
       if (mainHasParts) pw.Text('AB: absent for the written paper; the total then shows the internal marks alone.', style: const pw.TextStyle(fontSize: 7.5, color: _muted)),
       if (!isTest) pw.Text(three ? 'Co-scholastic (3-point): A Excellent · B Good · C Fair' : 'Co-scholastic (5-point): A Outstanding · B Very good · C Good · D Fair · E Needs improvement', style: const pw.TextStyle(fontSize: 7.5, color: _muted)),
-    ],
+      pw.SizedBox(height: 6),
+      _verifyFoot(k, verifyUrl('c', rc['id']), [
+        'Scan to check this report card on the school’s system.',
+        'Issued through Royale Connect${rc['published_at'] == null ? '' : ' on ${_dmy(rc['published_at'])}'}.',
+      ]),
+    ]),
   ));
 }
 
