@@ -11,6 +11,7 @@ import 'family_screens.dart' show StorageImage;
 import '../widgets/royal_extras.dart' show GoldLoading;
 import '../widgets/royal_extras.dart' show Spotlight;
 import '../widgets/results_envelope.dart';
+import 'report_view.dart';
 import 'family_today.dart' show classNow;
 import '../widgets/hub_tabs.dart';
 import '../core/errors.dart';
@@ -236,7 +237,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   void initState() { super.initState(); envelopesSeen().then((v) { if (mounted) setState(() => _seen = v); }); }
 
-  void _openPdf(Map<String, dynamic> r) => openReportCardPdf(context, r['id'], name: r['term']);
+  /// opens the report card in the view made for phones (the PDF is one tap away there)
+  void _openPdf(Map<String, dynamic> r) => Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+      ReportCardViewScreen(id: r['id'] as String, term: '${r['term']}', student: ref.read(sessionProvider).value?.active?.fullName ?? '')));
 
   /// a card not opened on this phone yet: a soft gold glow until it is opened
   Widget _newGlow(bool on, Widget child) => !on ? child : Container(
@@ -256,11 +259,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         if (st != null) Text('${st.fullName} · ${classNow(ref, st)}', style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 13)),
       ])),
       Expanded(child: rc.when(loading: _loading, error: (e, _) => _empty(context, friendlyError(e)), data: (list) {
-        if (list.isEmpty) return _empty(context, 'Report cards appear here the moment the school publishes them — no one sees a draft.');
+        // this year's report cards that are still to come
+        final yearNow = '${ref.watch(enrolmentProvider).value?['academic_year']?['label'] ?? ''}';
+        final have = {for (final r in list) if ('${r['academic_year']?['label'] ?? ''}' == yearNow) '${r['term']}'.toLowerCase()};
+        final names = ref.watch(reportCardNamesProvider).value ?? const <String>[];
+        final pending = [for (final n in names) if (!have.contains(n.toLowerCase())) n];
+        if (list.isEmpty && pending.isEmpty) return _empty(context, 'Report cards appear here the moment the school publishes them — no one sees a draft.');
         if (_seen == null) return _loading();
         _envelopeFor ??= list.where((r) => !_seen!.contains(r['id'])).firstOrNull?['id'] as String? ?? '';
         final env = list.where((r) => r['id'] == _envelopeFor).firstOrNull;
         return ListView(padding: const EdgeInsets.all(20), children: [
+          if (names.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('$yearNow · ${names.length - pending.length} of ${names.length} published', style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant))),
           if (env != null) Padding(padding: const EdgeInsets.only(bottom: 22), child: ResultsEnvelope(
               reportCardId: env['id'], term: '${env['term']}', year: '${env['academic_year']?['label'] ?? ''}', onOpenPdf: () => _openPdf(env))),
           for (final r in list) if (r['id'] != env?['id']) _newGlow(!_seen!.contains(r['id']), _card(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -270,12 +279,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             if (r['working_days'] != null) Text('Attendance ${r['days_present']}/${r['working_days']} days', style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
             if (r['remarks'] != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('"${r['remarks']}"', style: const TextStyle(fontStyle: FontStyle.italic, height: 1.45))),
             const SizedBox(height: 12),
-            PrimaryButton('Open report card', icon: Icons.picture_as_pdf_rounded, onPressed: () {
+            PrimaryButton('Open report card', icon: Icons.assignment_rounded, onPressed: () {
               if (_seen!.contains(r['id'])) { _openPdf(r); return; }
               _seen!.add(r['id']);
               setState(() {});
               showResultsEnvelope(context, reportCardId: r['id'], term: '${r['term']}', year: '${r['academic_year']?['label'] ?? ''}', openPdf: () => _openPdf(r));
             }),
+          ]))),
+          // still to come: shown, but locked
+          for (final n in pending) Opacity(opacity: .7, child: _card(context, Row(children: [
+            Icon(Icons.lock_clock_rounded, color: cs.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(child: Text(n, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+            const Pill('Not yet published', fg: Brand.amber, bg: Brand.amberTint),
           ]))),
         ]);
       })),
