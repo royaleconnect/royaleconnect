@@ -1,3 +1,4 @@
+import 'staff/report_publish.dart';
 import 'screens/part8_family.dart';
 import 'staff/part8_pages.dart';
 import 'staff/part8_fees.dart' show RecordPaymentPage, FeeDaySheetPage, ConcessionsPage;
@@ -144,6 +145,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         GoRoute(path: '/staff/announcements/report', builder: (_, __) => const NoticeReportPage()),
         GoRoute(path: '/staff/calendar', builder: (_, __) => const StaffCalendarScreen()),
         GoRoute(path: '/staff/reports', builder: (_, __) => const StaffReportsScreen()),
+        GoRoute(path: '/staff/reports/publish', builder: (_, __) => const PublishReportCardsPage()),
         GoRoute(path: '/staff/transport', builder: (_, __) => const TransportPage()),
         GoRoute(path: '/staff/students', builder: (_, __) => const StudentsPage()),
         GoRoute(path: '/staff/class-logins', builder: (_, __) => const ClassLoginsScreen()),
