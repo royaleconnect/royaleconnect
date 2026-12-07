@@ -105,10 +105,14 @@ class _StaffExamsScreenState extends ConsumerState<StaffExamsScreen> {
   }
 
   Future<void> _add(BuildContext context) async {
-    final added = await showDialog<bool>(context: context, builder: (_) => const _AddExamDialog());
-    if (added == true) ref.invalidate(examsYearProvider);
+    final added = await showAddExam(context);
+    if (added) ref.invalidate(examsYearProvider);
   }
 }
+
+/// The Add exam box. [gradeId] ticks that class already (used by the “+” on a student's Marks tab).
+Future<bool> showAddExam(BuildContext context, {String? gradeId}) async =>
+    (await showDialog<bool>(context: context, builder: (_) => _AddExamDialog(gradeId: gradeId))) == true;
 
 class _ExamCard extends ConsumerWidget {
   final Map<String, dynamic> e; final int gno; final bool canCreate;
@@ -199,14 +203,15 @@ class _ExamCard extends ConsumerWidget {
 }
 
 class _AddExamDialog extends ConsumerStatefulWidget {
-  const _AddExamDialog();
+  final String? gradeId;
+  const _AddExamDialog({this.gradeId});
   @override
   ConsumerState<_AddExamDialog> createState() => _AddExamDialogState();
 }
 
 class _AddExamDialogState extends ConsumerState<_AddExamDialog> {
   final name = TextEditingController(), max = TextEditingController();
-  String kind = 'term'; final picked = <String>{}; DateTime? a, b; bool busy = false;
+  String kind = 'term'; late final picked = <String>{if (widget.gradeId != null) widget.gradeId!}; DateTime? a, b; bool busy = false;
 
   @override
   Widget build(BuildContext context) {
