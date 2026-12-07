@@ -1,3 +1,6 @@
+import 'exams_marks.dart' show showAddExam, examsYearProvider;
+import 'staff_data.dart';
+import '../auth/session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,6 +119,9 @@ class _StudentMarksTabState extends ConsumerState<StudentMarksTab> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final me = ref.watch(sessionProvider).value;
+    final canAddExam = me != null && (me.hasRole('office') || me.hasRole('it_admin') || me.hasRole('coordinator')) && !me.viewOnly;
+    ref.watch(gradesProvider);   // ready for the “+”
     return ref.watch(studentMarksProvider(widget.studentId)).when(
       loading: () => const Padding(padding: EdgeInsets.all(16), child: ShimmerPage()),
       error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(friendlyError(e)))),
@@ -137,6 +143,12 @@ class _StudentMarksTabState extends ConsumerState<StudentMarksTab> {
             for (final e in exams) ChoiceChip(label: Text('${e['name']}'), selected: e['id'] == ex['id'], showCheckmark: false, selectedColor: Brand.ink,
                 labelStyle: TextStyle(fontWeight: FontWeight.w800, color: e['id'] == ex['id'] ? Colors.white : null),
                 onSelected: editing ? null : (_) => setState(() => examId = e['id'])),
+            // add an exam from here too (the same box as Exams & marks → Add exam)
+            if (canAddExam && !editing) ActionChip(label: const Icon(Icons.add_rounded, size: 18, color: Brand.crimson), tooltip: 'Add an exam',
+                onPressed: () async {
+                  final gid = (ref.read(gradesProvider).value ?? const <Map<String, dynamic>>[]).where((g) => '${g['code']}' == '${d['grade_code']}').firstOrNull?['id'] as String?;
+                  if (await showAddExam(context, gradeId: gid)) { ref.invalidate(studentMarksProvider(widget.studentId)); ref.invalidate(examsYearProvider); }
+                }),
           ]),
           const SizedBox(height: 14),
           Panel(
