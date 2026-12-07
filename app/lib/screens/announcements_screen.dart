@@ -23,7 +23,8 @@ class AnnouncementsScreen extends ConsumerStatefulWidget {
 }
 
 class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
-  String filter = 'all';
+  String filter = 'all';   // all · unread · files · or a kind of notice
+  String query = '';
   static const cats = noticeCategories;
 
   @override
@@ -35,8 +36,25 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
     return Scaffold(body: Column(children: [
       BrandHeader(padding: const EdgeInsets.fromLTRB(20, 8, 20, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('Announcements', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800))),
+        // search by a word in the notice
+        Padding(padding: const EdgeInsets.only(bottom: 10), child: SizedBox(height: 42, child: TextField(
+          onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
+          style: const TextStyle(color: Colors.white), cursorColor: Colors.white, textInputAction: TextInputAction.search,
+          decoration: InputDecoration(hintText: 'Search notices', hintStyle: TextStyle(color: Colors.white.withValues(alpha: .7)), isDense: true,
+            prefixIcon: Icon(Icons.search_rounded, color: Colors.white.withValues(alpha: .85), size: 20), filled: true, fillColor: Colors.white.withValues(alpha: .14),
+            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: .6)))),
+        ))),
         SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-          for (final e in cats.entries) HeaderChip(e.value, selected: filter == e.key, onTap: () => setState(() => filter = e.key)),
+          for (final e in cats.entries) ...[
+            HeaderChip(e.value, selected: filter == e.key, onTap: () => setState(() => filter = e.key)),
+            if (e.key == 'all') ...[
+              HeaderChip('Unread', selected: filter == 'unread', onTap: () => setState(() => filter = 'unread')),
+              HeaderChip('With files', selected: filter == 'files', onTap: () => setState(() => filter = 'files')),
+            ],
+          ],
         ])),
       ])),
       Expanded(child: notices.when(
@@ -46,8 +64,13 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
           final feeLock = ref.watch(lockProvider).value?[ref.watch(sessionProvider).value?.activeStudentId]?['kind'] == 'fees';
           // bus notices for this child only; kept-on-top first. While the app is locked for fees, only urgent notices are shown.
           final mine = [for (final n in familyNotices(list, extras, myRoute)) if (!feeLock || n.urgent) n];
-          final rows = filter == 'all' ? mine : mine.where((n) => n.category == filter).toList();
-          if (rows.isEmpty) return EmptyState(kind: EmptyKind.notices, title: filter == 'all' ? 'No notices yet' : 'Nothing here yet', line: filter == 'all' ? 'New notices from the school appear here, and you get a notification.' : 'Notices of this kind will appear here.');
+          final picked = filter == 'all' ? mine : filter == 'unread' ? mine.where((n) => !n.read).toList() : filter == 'files' ? mine.where((n) => n.hasFiles).toList() : mine.where((n) => n.category == filter).toList();
+          final rows = query.isEmpty ? picked : picked.where((n) => n.title.toLowerCase().contains(query) || n.body.toLowerCase().contains(query)).toList();
+          if (rows.isEmpty) {
+            return EmptyState(kind: EmptyKind.notices,
+              title: query.isNotEmpty ? 'No notice found' : filter == 'all' ? 'No notices yet' : filter == 'unread' ? 'All read' : 'Nothing here yet',
+              line: query.isNotEmpty ? 'Try another word.' : filter == 'all' ? 'New notices from the school appear here, and you get a notification.' : filter == 'unread' ? 'You have opened every notice.' : 'Notices of this kind will appear here.');
+          }
           return RRefresh(onRefresh: () async { ref.invalidate(noticesProvider); ref.invalidate(noticeExtrasProvider); }, child: ListView.separated(
             padding: const EdgeInsets.all(20), itemCount: rows.length, separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (_, i) {
