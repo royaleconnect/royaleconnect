@@ -107,6 +107,7 @@ const staffBottomBar = <String, List<(String, String)>>{
 const staffSubPages = [
   StaffItem('/staff/marks', 'Marks entry', Icons.grading_rounded, 'MY CLASS'),
   StaffItem('/staff/reports', 'Report cards', Icons.assignment_turned_in_rounded, 'MY CLASS', roles: ['class_teacher', ...officeRoles]),
+  StaffItem('/staff/reports/publish', 'Publish report cards', Icons.send_rounded, 'MY CLASS', roles: ['principal', 'vice_principal', 'it_admin']),
   StaffItem('/staff/council', 'Student Council', Icons.how_to_vote_rounded, 'STUDENTS'),
   StaffItem('/staff/users', 'Staff', Icons.badge_rounded, 'SCHOOL', roles: ['it_admin', 'principal']),
   StaffItem('/staff/sections', 'New sections', Icons.view_module_rounded, 'SCHOOL', roles: ['it_admin', 'principal']),
@@ -134,7 +135,7 @@ const staffSubPages = [
 ];
 
 /// Which menu item a tab-page belongs to (so the right item stays highlighted).
-const staffHubOf = {'/staff/marks': '/staff/exams', '/staff/reports': '/staff/exams', '/staff/council': '/staff/toppers', '/staff/houses': '/staff/toppers',
+const staffHubOf = {'/staff/marks': '/staff/exams', '/staff/reports': '/staff/exams', '/staff/reports/publish': '/staff/exams', '/staff/council': '/staff/toppers', '/staff/houses': '/staff/toppers',
   '/staff/users': '/staff/setup', '/staff/sections': '/staff/setup', '/staff/bin': '/staff/setup', '/staff/settings': '/staff/setup', '/staff/announcements/report': '/staff/announcements', '/staff/year-end': '/staff', '/staff/thanks': '/staff',
   '/staff/marks-status': '/staff/exams', '/staff/exam-reports': '/staff/exams', '/staff/promotion': '/staff/exams', '/staff/attendance/register': '/staff/attendance',
   '/staff/fees/record': '/staff/fees', '/staff/fees/day': '/staff/fees', '/staff/fees/concessions': '/staff/fees', '/staff/staff-ids': '/staff/id-cards', '/staff/rules': '/staff/setup',
